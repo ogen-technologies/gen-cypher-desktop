@@ -1,0 +1,69 @@
+name: Check desktop
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install system headers and TPM simulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config dpkg-dev python3 desktop-file-utils \
+            libgtk-4-dev libwebkitgtk-6.0-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            libpoppler-glib-dev libsecret-1-dev gnome-keyring dbus-daemon libtss2-dev libseccomp-dev libtpms0 libtss2-tcti-libtpms0t64 \
+            xvfb xauth xdotool openbox python3-pil ffmpeg librsvg2-common dbus-x11 \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+          rustup toolchain install 1.98.0 --profile minimal --component rustfmt,clippy
+          rustup default 1.98.0
+      - name: Check release tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - name: Verify the bundled core
+        working-directory: vendor/gen-cypher
+        run: sha256sum --check SHA256SUMS
+      - run: npm ci --ignore-scripts
+      - run: npm audit
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm run build
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --release --locked -- --include-ignored
+      - name: Package locally and verify checksums
+        run: |
+          npm run release
+          npm run verify:release
+          dpkg-deb --info release/*.deb
+      - name: Test the embedded UI, GTK, WebKitGTK and isolated profiles
+        run: |
+          test -x /usr/bin/gnome-keyring-daemon
+          test -x target/release/gen-cypher-desktop
+          test -x /usr/bin/Xvfb
+          command -v xvfb-run xdotool openbox ffmpeg dbus-run-session
+          npm test
+  advisories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit --deny warnings

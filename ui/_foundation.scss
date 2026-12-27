@@ -1,0 +1,162 @@
+// Public desktop foundation. Font files and glyphs are licensed separately.
+@layer defaults, base, controls, layout, views;
+
+@each $family, $dir, $minimum, $maximum in ('Manrope', manrope, 200, 800), ('DM Sans', dm-sans, 100, 1000) {
+  @each $variant in latin-ext, latin {
+    @font-face {
+      font-family: $family;
+      font-weight: $minimum $maximum;
+      font-display: swap;
+      src: url('./assets/fonts/#{$dir}/#{$dir}-#{$variant}-wght-normal.woff2') format('woff2');
+      @if $variant == latin-ext {
+        unicode-range: U+0100-024F, U+1E00-1EFF, U+2C60-2C7F;
+      }
+    }
+  }
+}
+
+@layer defaults {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  :root {
+    color-scheme: dark;
+    --font-display: 'Manrope', system-ui, sans-serif;
+    --font-body: 'DM Sans', system-ui, sans-serif;
+    --color-accent: #7bc5ff;
+    --color-hover: #a4cdf914;
+    --color-danger: #ffb59f;
+    --color-panel-raised: #142033;
+    font: 15px/1.4 var(--font-body);
+    scrollbar-color: #3c516f transparent;
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+  button,
+  input,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+  button,
+  select {
+    cursor: pointer;
+  }
+  button {
+    transition:
+      background-color 0.15s,
+      color 0.15s,
+      border-color 0.15s;
+  }
+  button:disabled,
+  select:disabled {
+    opacity: 0.53;
+    cursor: default;
+  }
+  svg {
+    display: block;
+    flex-shrink: 0;
+  }
+}
+@layer controls {
+  .primary-button,
+  .icon-button,
+  .text-button,
+  .small-button,
+  .segmented-option {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 100px;
+    gap: 9px;
+    min-height: 42px;
+    font-weight: 560;
+    font-size: 14px;
+  }
+  .primary-button {
+    font-weight: 650;
+  }
+  .primary-button:hover:enabled {
+    filter: brightness(1.09);
+  }
+  .icon-button {
+    min-width: 42px;
+    color: var(--muted);
+  }
+  .text-button {
+    color: var(--color-accent);
+    padding: 0 10px;
+  }
+  .small-button {
+    border: 1px solid #a6c4e72e;
+    background: #abbddd0c;
+    padding: 0 18px;
+  }
+  :is(.icon-button, .small-button, .text-button):enabled:hover {
+    background: var(--color-hover);
+    color: var(--fg);
+  }
+  .segmented-control {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    border: 1px solid;
+    padding: 5px;
+    border-radius: 36px;
+  }
+  .segmented-option {
+    border: 1px solid transparent;
+  }
+  .app-dialog {
+    width: min(440px, 93vw);
+    padding: 0;
+    border: 1px solid #a6cfff29;
+    border-radius: 24px;
+    color: var(--fg);
+    background: var(--color-panel-raised);
+    box-shadow: 0 12px 64px #01070f88;
+  }
+  .app-dialog::backdrop {
+    background: #020813aa;
+    backdrop-filter: blur(6px);
+  }
+  .dialog-content {
+    padding: 30px;
+  }
+  .dialog-description {
+    font-size: 14px;
+    margin-top: 12px;
+  }
+  .dialog-close {
+    position: absolute;
+    top: 17px;
+    right: 14px;
+  }
+  .dialog-content label {
+    display: block;
+    font-size: 14px;
+    margin-top: 24px;
+  }
+  .dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-end;
+  }
+  @media (max-width: 400px) {
+    .dialog-content {
+      padding: 24px 18px;
+    }
+  }
+}

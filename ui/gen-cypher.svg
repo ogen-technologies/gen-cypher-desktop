@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200" width="512" height="512">
+<title>Gen-Cypher</title>
+<defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#A3EBFF"/><stop offset="1" stop-color="#4183FF"/></linearGradient></defs>
+<path fill="url(#gc)" d="M57.358 -81.915 A100 100 0 1 0 46.947 88.295 L33.595 65.934 A74 74 0 1 1 42.445 -60.617Z
+M0 -13 H99.151 A100 100 0 0 1 55.919 82.904 L42.445 60.617 A74 74 0 0 0 73.178 11 H0Z
+M30.387 -50.573 A59 59 0 1 0 54.332 23 L26.382 23 A35 35 0 1 1 18.026 -30.001Z"/>
+</svg>

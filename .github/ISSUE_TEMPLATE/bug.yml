@@ -1,0 +1,35 @@
+name: Bug report / Anomalie
+description: Reproduce a problem with synthetic data.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use SECURITY.md for sensitive issues. Never send passwords, patterns, exports, profile data, personal files or paths.
+        Pour toute faille, suivre SECURITY.md. Ne jamais joindre de données personnelles ou de clés.
+  - type: input
+    id: version
+    attributes:
+      label: Gen-Cypher Desktop version and installation method
+      placeholder: 1.0.0, local .deb
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Distribution, kernel, desktop session
+      placeholder: Ubuntu 26.04, Linux 7.0, Wayland
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps using disposable files
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and observed results
+    validations:
+      required: true
