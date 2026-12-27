@@ -1,0 +1,29 @@
+#!/bin/sh
+set -eu
+umask 077
+export PATH=/usr/bin:/bin
+base=$(dirname "$(readlink -f "$0")")
+case "$base" in
+    */scripts)
+        app="$base/gen-cypher-desktop-bin"
+        if [ ! -e "$app" ] && [ -f "$base/../Cargo.toml" ]; then
+            app="$base/../target/release/gen-cypher-desktop"
+        fi
+        ;;
+    /usr/bin) app=/usr/lib/gen-cypher-desktop/gen-cypher-desktop ;;
+    *) app="$base/gen-cypher-desktop-bin" ;;
+esac
+if [ "$#" -eq 1 ] && [ "$1" = "--version" ]; then
+    exec "$app" --version
+fi
+if [ "$#" -ne 0 ]; then
+    echo "Ouvrez vos fichiers depuis Gen-Cypher Desktop." >&2
+    exit 2
+fi
+# Scope the entire process tree. Gen-Cypher Desktop checks the effective swap limit
+# independently and reports the result on its security page.
+if [ -x /usr/bin/systemd-run ] && [ -f /sys/fs/cgroup/cgroup.controllers ] &&
+   [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -S "$XDG_RUNTIME_DIR/systemd/private" ]; then
+    exec /usr/bin/systemd-run --user --scope --quiet --property=MemorySwapMax=0 -- "$app"
+fi
+exec "$app"

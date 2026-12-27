@@ -1,0 +1,21 @@
+name: Feature request / Suggestion
+description: Describe the task you want to accomplish.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What are you trying to do?
+      description: Use an example with fictional data.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would a good result look like?
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: How would this affect existing files, keyrings and recovery?

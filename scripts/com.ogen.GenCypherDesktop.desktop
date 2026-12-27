@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Gen-Cypher Desktop
+GenericName=Chiffrement de fichiers
+Comment=Chiffrer, classer et consulter des fichiers dans des profils protégés
+Exec=/usr/bin/gen-cypher-desktop
+TryExec=/usr/bin/gen-cypher-desktop
+Icon=com.ogen.GenCypherDesktop
+Terminal=false
+StartupNotify=false
+Categories=Utility;
+Keywords=clé;trousseau;chiffrement;XGEN;profil;bibliothèque;

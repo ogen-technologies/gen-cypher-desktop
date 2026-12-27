@@ -1,0 +1,234 @@
+"""Verify local build products and optionally prepare a separate, offline release directory."""
+
+import argparse
+import hashlib
+import io
+import json
+import re
+import subprocess
+import tarfile
+import tempfile
+import tomllib
+from pathlib import Path
+
+OUT = Path("release")
+APP = "gen-cypher-desktop"
+TARGET = "x86_64-unknown-linux-gnu"
+PRIVATE = re.compile(
+    rb"\/home\/|\/tmp\/gen-cypher-desktop-|@packages\/|\/ui\/uix\/(?!\n)|-----BEGIN [^-]*PRIVATE KEY"
+    rb"|github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{16}"
+)
+
+
+def require(condition, reason):
+    if not condition:
+        raise SystemExit(f"Release check failed · {reason}")
+
+
+def read(path):
+    path = Path(path)
+    require(path.is_file() and path.resolve() == path.absolute(), f"expected regular file {path}")
+    return path.read_bytes()
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def output(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def versions():
+    app = json.loads(read("package.json"))
+    lock = json.loads(read("package-lock.json"))
+    cargo = tomllib.loads(read("Cargo.toml").decode())["package"]
+    crates = tomllib.loads(read("Cargo.lock").decode())["package"]
+    version = app["version"]
+    require(re.fullmatch(r"\d+\.\d+\.\d+", version), "expected a numeric release version")
+    for item in (app, lock, lock["packages"][""], cargo):
+        require((item["name"], item["version"]) == (APP, version), "manifest or lockfile mismatch")
+    require([p["version"] for p in crates if p["name"] == APP] == [version], "Cargo.lock")
+    for item in (app, lock["packages"][""], cargo):
+        require(item["license"] == "GPL-3.0-or-later", "application license mismatch")
+    return version
+
+
+def verify_tar(archive, expected):
+    # Compare members in memory. Never unpack links, devices or paths from the archive.
+    pending = dict(expected)
+    for entry in archive:
+        path = entry.name.removeprefix("./")
+        if entry.isdir():
+            require(path == "." or any(p.startswith(path + "/") for p in expected), path)
+            continue
+        require(entry.isfile() and path in pending, f"unexpected or duplicate entry {path}")
+        local = pending.pop(path)
+        data = read(local)
+        require(entry.size == len(data) and archive.extractfile(entry).read() == data, path)
+        require(not PRIVATE.search(data), f"possible private content in {path}")
+        executable = local in (
+            "scripts/gen-cypher-desktop",
+            "release/bin/gen-cypher-desktop-bin",
+        ) or local.endswith(".sh")
+        require(entry.mode == (0o755 if executable else 0o644), f"file mode for {path}")
+        require(entry.uid == entry.gid == 0, f"archive owner for {path}")
+    require(not pending, f"missing entries {sorted(pending)}")
+
+
+def verify_source(source, root):
+    files = output("bash", "scripts/source-release.sh", "--list").splitlines()
+    with tarfile.open(source, "r:gz") as archive:
+        verify_tar(archive, {f"{root}/{f}": f for f in files})
+    subprocess.run(
+        ["sha256sum", "--quiet", "--check", "SHA256SUMS"], cwd="vendor/gen-cypher", check=True
+    )
+    for f in files:
+        if f.endswith(".md"):
+            links = re.findall(r'\]\(([^)#]+)\)|(?:href|src)="([^"#]+)"', read(f).decode())
+            for md, html in links:
+                link = md or html
+                if "://" not in link:
+                    target = (Path(f).parent / link).resolve().relative_to(Path.cwd())
+                    require(str(target) in files, f"unpublished link in {f} to {link}")
+    return files
+
+
+def verify_deb(deb, version, files):
+    for field, value in (("Package", APP), ("Version", version), ("Architecture", "amd64")):
+        require(output("dpkg-deb", "--field", deb, field) == value, f"Debian {field}")
+    desktop = "com.ogen.GenCypherDesktop.desktop"
+    doc = f"usr/share/doc/{APP}/"
+    expected = {
+        "usr/bin/gen-cypher-desktop": "scripts/gen-cypher-desktop",
+        "usr/lib/gen-cypher-desktop/gen-cypher-desktop": "release/bin/gen-cypher-desktop-bin",
+        "usr/share/applications/" + desktop: "scripts/" + desktop,
+        "usr/share/icons/hicolor/scalable/apps/com.ogen.GenCypherDesktop.svg": "ui/logo.svg",
+        doc + "copyright": "release/NOTICES",
+        doc + "LICENSE-vue": "node_modules/vue/LICENSE",
+    }
+    for f in files:
+        if (
+            ("/" not in f and f.endswith(".md"))
+            or f.startswith("docs/")
+            or f.endswith("/LICENSE")
+            or f in ("LICENSE", "ui/logo.svg", "vendor/gen-cypher/README.md")
+        ):
+            expected[doc + f] = f
+    payload = subprocess.check_output(["dpkg-deb", "--fsys-tarfile", deb])
+    with tarfile.open(fileobj=io.BytesIO(payload)) as archive:
+        verify_tar(archive, expected)
+    subprocess.run(["desktop-file-validate", "scripts/" + desktop], check=True)
+    require(
+        read(OUT / "bin/gen-cypher-desktop") == read("scripts/gen-cypher-desktop"), "local launcher"
+    )
+    require(
+        read(OUT / "bin/gen-cypher-desktop-bin") == read("target/release/gen-cypher-desktop"),
+        "local binary",
+    )
+    require(
+        output("./release/bin/gen-cypher-desktop", "--version") == f"Gen-Cypher Desktop {version}",
+        "binary version",
+    )
+
+
+def inventory(version, deb):
+    # List the actual scope of each input. Lockfiles can include build-only dependencies.
+    metadata = json.loads(
+        output(
+            "cargo",
+            "metadata",
+            "--locked",
+            "--offline",
+            "--format-version",
+            "1",
+            "--filter-platform",
+            TARGET,
+        )
+    )
+    crates = [
+        {"name": p["name"], "version": p["version"], "license": p["license"]}
+        for p in metadata["packages"]
+        if p["name"] != APP
+    ]
+    npm = json.loads(read("package-lock.json"))["packages"]
+    packages = [
+        {
+            "name": k.split("node_modules/")[-1],
+            "version": p["version"],
+            "license": p.get("license"),
+            "dev": p.get("dev", False),
+        }
+        for k, p in sorted(npm.items())
+        if k
+    ]
+    data = {
+        "application": APP,
+        "version": version,
+        "target": TARGET,
+        "rustCargoMetadata": sorted(crates, key=lambda p: (p["name"], p["version"])),
+        "npmLockIncludingOptionalPlatforms": packages,
+        "debianDepends": output("dpkg-deb", "--field", deb, "Depends"),
+        "debianRecommends": output("dpkg-deb", "--field", deb, "Recommends"),
+        "assets": ["DM Sans (OFL-1.1)", "Manrope (OFL-1.1)", "Lucide and Feather (ISC and MIT)"],
+    }
+    return (json.dumps(data, indent=2, sort_keys=True) + "\n").encode()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--prepare", action="store_true", help="prepare reviewed release assets")
+    args = parser.parse_args()
+    version = versions()
+    root = f"{APP}-{version}"
+    source = OUT / f"{root}.tar.gz"
+    deb = OUT / f"{APP}_{version}_amd64.deb"
+    files = verify_source(source, root)
+    verify_deb(deb, version, files)
+    local = [
+        source.name,
+        deb.name,
+        "bin/gen-cypher-desktop",
+        "bin/gen-cypher-desktop-bin",
+        "NOTICES",
+    ]
+    checks = "".join(f"{sha(read(OUT / name))}  {name}\n" for name in local)
+    require(read(OUT / "SHA256SUMS") == checks.encode(), "local checksums")
+    section = read("CHANGELOG.md").decode().split("\n## ")[1]
+    require(section.startswith(version + " "), "missing latest changelog entry")
+    body = section.partition("\n")[2].strip()
+    require(body, "empty changelog entry")
+    notes = f"# Gen-Cypher Desktop v{version}\n\n{body}\n"
+    assets = {
+        deb.name: read(deb),
+        source.name: read(source),
+        "LICENSE": read("LICENSE"),
+        "NOTICES": read(OUT / "NOTICES"),
+        "DEPENDENCIES.json": inventory(version, deb),
+    }
+    assets["SHA256SUMS"] = "".join(
+        f"{sha(data)}  {name}\n" for name, data in assets.items()
+    ).encode()
+    assets["RELEASE_NOTES.md"] = notes.encode()
+    folder = OUT / f"github-v{version}"
+    if args.prepare:
+        folder.mkdir(exist_ok=True)
+    require(
+        folder.is_dir() and folder.resolve() == folder.absolute(), f"missing or linked {folder}"
+    )
+    extra = {p.name for p in folder.iterdir()} - assets.keys()
+    require(not extra, f"unexpected files in {folder}, review before rebuilding {sorted(extra)}")
+    if args.prepare:
+        with tempfile.TemporaryDirectory(dir="target") as tmp:
+            for name, data in assets.items():
+                dest = Path(tmp) / name
+                dest.write_bytes(data)
+                dest.chmod(0o644)
+                dest.replace(folder / name)
+    for name, data in assets.items():
+        require(read(folder / name) == data, f"release asset {name}")
+    print(f"Verified {len(files)} source files and {len(assets)} release files in {folder}")
+
+
+if __name__ == "__main__":
+    main()
