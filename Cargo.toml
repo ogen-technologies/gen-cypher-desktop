@@ -1,0 +1,41 @@
+[package]
+name = "gen-cypher-desktop"
+version = "2.2.1"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+license = "GPL-3.0-or-later"
+description = "Local XGEN file encryption and temporary viewing for Linux"
+
+[[bin]]
+name = "gen-cypher-desktop"
+path = "src/main.rs"
+
+[workspace]
+resolver = "3"
+exclude = ["vendor/gen-cypher"]
+
+[dependencies]
+gen-cypher = { path = "vendor/gen-cypher", version = "=7.0.0", default-features = false }
+argon2 = { version = "=0.6.0", default-features = false, features = ["alloc", "zeroize", "parallel"] }
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+zeroize = { version = "1.9", features = ["derive"] }
+hex = "0.4"
+getrandom = "0.3"
+rayon = "1"
+tempfile = "3"
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[dependencies.image]
+version = "=0.25.10"
+default-features = false
+features = ["gif", "webp", "png", "jpeg"]

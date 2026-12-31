@@ -1,0 +1,21 @@
+name: Feature request / Suggestion
+description: Suggest an improvement / Proposer une amélioration.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What are you trying to do? / Que cherchez-vous à faire ?
+      description: Use fictional data only. / Utilisez uniquement des données fictives.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What result would you like? / Quel résultat souhaitez-vous ?
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Impact on files, keyrings and recovery / Effet sur les fichiers, trousseaux et sauvegardes

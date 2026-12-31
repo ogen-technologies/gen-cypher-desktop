@@ -1,0 +1,40 @@
+name: Bug report / Anomalie
+description: Report a bug with test data / Décrire une anomalie avec des données fictives.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Public issue / Signalement public**
+
+        For a suspected vulnerability, follow the [security policy](https://github.com/ogen-technologies/gen-cypher-desktop/security/policy). Use fictional data. Keep passwords, patterns, keys, exports, private files, paths and identifiable logs out of the report.
+
+        Pour une faille présumée, suivez la [procédure confidentielle](https://github.com/ogen-technologies/gen-cypher-desktop/security/policy). Utilisez des données fictives. Écartez les mots de passe, schémas, clés, exports, fichiers personnels, chemins et journaux identifiants.
+  - type: input
+    id: version
+    attributes:
+      label: App version and installation method / Version et méthode d’installation
+      placeholder: 2.2.1, local .deb
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Linux distribution, kernel and session / Distribution, noyau et session
+      placeholder: Ubuntu 26.04, Linux 7.0, Wayland
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps with test files / Étapes avec des fichiers fictifs
+      description: Which buttons did you use and in what order? / Quels boutons avez-vous utilisés et dans quel ordre ?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual results / Résultat attendu et résultat observé
+      description: Include the error code if available. / Indiquez le code d’erreur si disponible.
+    validations:
+      required: true
